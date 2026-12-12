@@ -1,0 +1,157 @@
+
+<div class="max-w-6xl mx-auto space-y-8">
+
+  <header class="flex justify-between items-center">
+    <div>
+      <h1 class="text-3xl font-bold text-slate-900">Dashboard</h1>
+      <p class="text-slate-500 mt-2">Your shop's sales overview.</p>
+    </div>
+
+    <button
+      type="button"
+      (click)="loadDashboard()"
+      [disabled]="loading || predictionLoading"
+      class="px-4 py-2 rounded-lg border border-slate-300 hover:bg-slate-100 text-sm font-medium disabled:opacity-50"
+    >
+      {{ loading || predictionLoading ? 'Loading...' : 'Refresh' }}
+    </button>
+  </header>
+
+  @if (error) {
+    <div class="rounded-lg bg-red-50 border border-red-200 p-4 text-red-700">
+      {{ error }}
+    </div>
+  }
+
+  <!-- Summary cards -->
+  <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
+
+    <div class="bg-white border border-slate-200 rounded-xl p-6">
+      <p class="text-sm text-slate-500">Total Revenue</p>
+      <p class="text-3xl font-bold text-slate-900 mt-3">
+        {{ revenue.toFixed(2) }}
+      </p>
+    </div>
+
+    <div class="bg-white border border-slate-200 rounded-xl p-6">
+      <p class="text-sm text-slate-500">Total Profit</p>
+      <p class="text-3xl font-bold text-green-600 mt-3">
+        {{ profit.toFixed(2) }}
+      </p>
+    </div>
+
+    <div class="bg-white border border-slate-200 rounded-xl p-6">
+      <p class="text-sm text-slate-500">Units Sold Today</p>
+      <p class="text-3xl font-bold text-slate-900 mt-3">
+        {{ unitsToday }}
+      </p>
+    </div>
+
+    <div class="bg-white border border-slate-200 rounded-xl p-6">
+      <p class="text-sm text-slate-500">Best-selling Hour</p>
+      <p class="text-3xl font-bold text-blue-600 mt-3">
+        {{ bestTime }}
+      </p>
+    </div>
+
+  </section>
+
+  <!-- Demand Forecast -->
+  <section class="bg-white border border-slate-200 rounded-xl p-6">
+
+    <div class="mb-5">
+      <h2 class="text-xl font-semibold text-slate-900">Demand Forecast</h2>
+      <p class="text-sm text-slate-500 mt-1">
+        Predicted demand for the next 24 hours.
+      </p>
+    </div>
+
+    @if (predictionLoading) {
+      <p class="text-slate-500 py-6 text-center">
+        Loading predictions...
+      </p>
+    } @else if (predictionError) {
+      <p class="text-red-600 py-4 text-sm">
+        {{ predictionError }}
+      </p>
+    } @else {
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-5">
+
+        <div class="bg-slate-50 rounded-lg p-5">
+          <p class="text-sm text-slate-500">Expected Units</p>
+          <p class="text-3xl font-bold text-slate-900 mt-2">
+            {{ predictedUnits.toFixed(0) }}
+          </p>
+          <p class="text-xs text-slate-500 mt-1">Next 24 hours</p>
+        </div>
+
+        <div class="bg-slate-50 rounded-lg p-5">
+          <p class="text-sm text-slate-500">Expected Busiest Hour</p>
+          <p class="text-3xl font-bold text-blue-600 mt-2">
+            {{ predictedBusyTime }}
+          </p>
+        </div>
+
+        <div class="bg-slate-50 rounded-lg p-5">
+          <p class="text-sm text-slate-500">Top Predicted Category</p>
+          <p class="text-xl font-bold text-slate-900 mt-2">
+            {{ predictedTopCategory }}
+          </p>
+        </div>
+
+      </div>
+    }
+
+  </section>
+
+  <!-- Recent sales -->
+  <section class="bg-white border border-slate-200 rounded-xl p-6">
+
+    <div class="mb-5">
+      <h2 class="text-xl font-semibold text-slate-900">Recent Sales</h2>
+      <p class="text-sm text-slate-500 mt-1">Your latest five transactions.</p>
+    </div>
+
+    @if (loading) {
+      <p class="text-slate-500 py-8 text-center">Loading sales...</p>
+    } @else if (recentSales.length === 0) {
+      <p class="text-slate-500 py-8 text-center">
+        No sales recorded yet.
+      </p>
+    } @else {
+      <div class="overflow-x-auto">
+        <table class="w-full text-left">
+          <thead>
+            <tr class="border-b border-slate-200 text-sm text-slate-500">
+              <th class="py-3 pr-4">Medicine</th>
+              <th class="py-3 px-4">Quantity</th>
+              <th class="py-3 px-4">Selling price</th>
+              <th class="py-3 px-4">Cost price</th>
+              <th class="py-3 px-4">Remaining</th>
+              <th class="py-3 pl-4">Date</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            @for (sale of recentSales; track sale.id) {
+              <tr class="border-b border-slate-100 text-sm">
+                <td class="py-4 pr-4 font-medium text-slate-800">
+                  {{ sale.item }}
+                </td>
+                <td class="py-4 px-4">{{ sale.qty }}</td>
+                <td class="py-4 px-4">{{ sale.sell }}</td>
+                <td class="py-4 px-4">{{ sale.cost }}</td>
+                <td class="py-4 px-4">{{ sale.left }}</td>
+                <td class="py-4 pl-4 text-slate-500">
+                  {{ formatDate(sale.time) }}
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+
+  </section>
+
+</div>

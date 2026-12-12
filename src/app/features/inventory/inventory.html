@@ -1,0 +1,224 @@
+
+<div class="max-w-6xl mx-auto space-y-6">
+
+  <header>
+    <h1 class="text-3xl font-bold text-slate-900">Inventory</h1>
+    <p class="text-slate-500 mt-1">Manage medicines and available stock.</p>
+  </header>
+
+  <!-- Add Medicine -->
+  <section class="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
+    <h2 class="text-xl font-semibold">Add Medicine</h2>
+
+    <div>
+      <label class="block text-sm font-medium mb-1">Medicine name</label>
+      <input
+        [(ngModel)]="itemName"
+        placeholder="Medicine name"
+        class="w-full border rounded-lg px-3 py-2"
+      />
+    </div>
+
+    <!-- Unit and dimensions -->
+    <div>
+      <label class="block text-sm font-medium mb-1">Unit</label>
+
+      <div class="flex items-center gap-2">
+        <select
+          [(ngModel)]="baseUnit"
+          class="w-32 border rounded-lg px-3 py-2"
+        >
+          <option value="tablet">Tablet</option>
+          <option value="syrup">Syrup</option>
+          <option value="strip">Strip</option>
+          <option value="box">Box</option>
+        </select>
+
+        <div class="flex items-center gap-2">
+          <input
+            type="number"
+            [(ngModel)]="dimension1"
+            min="1"
+            class="w-full border rounded-lg p-2"
+          />
+
+          @if (baseUnit === 'strip' || baseUnit === 'box') {
+            <span>×</span>
+            <input
+              type="number"
+              [(ngModel)]="dimension2"
+              min="1"
+              class="w-full border rounded-lg p-2"
+            />
+          }
+
+          @if (baseUnit === 'box') {
+            <span>×</span>
+            <input
+              type="number"
+              [(ngModel)]="dimension3"
+              min="1"
+              class="w-full border rounded-lg p-2"
+            />
+          }
+        </div>
+      </div>
+    </div>
+
+    <!-- Quantity -->
+    @if (baseUnit === 'strip' || baseUnit === 'box') {
+      <div>
+        <label class="block text-sm font-medium mb-1">
+          Number of {{ baseUnit }}s
+        </label>
+        <input
+          type="number"
+          min="1"
+          step="1"
+          [(ngModel)]="stock"
+          placeholder="Quantity"
+          class="w-full border rounded-lg px-3 py-2"
+        />
+      </div>
+    }
+
+    <!-- Prices -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div>
+        <label class="block text-sm font-medium mb-1">Buying price</label>
+        <input
+          type="number"
+          min="0"
+          step="0.01"
+          [(ngModel)]="cost"
+          placeholder="Buying price"
+          class="w-full border rounded-lg px-3 py-2"
+        />
+      </div>
+
+      <div>
+        <label class="block text-sm font-medium mb-1">Selling price</label>
+        <input
+          type="number"
+          min="0"
+          step="0.01"
+          [(ngModel)]="sell"
+          placeholder="Selling price"
+          class="w-full border rounded-lg px-3 py-2"
+        />
+      </div>
+    </div>
+
+    <label class="flex items-center gap-2 text-sm">
+      <input type="checkbox" [(ngModel)]="createSeparate" />
+      Add as a separate medicine if the name already exists
+    </label>
+
+    @if (error) {
+      <p class="text-sm text-red-600">{{ error }}</p>
+    }
+
+    @if (message) {
+      <p class="text-sm text-green-600">{{ message }}</p>
+    }
+
+    <button
+      type="button"
+      (click)="addMedicine()"
+      [disabled]="saving"
+      class="w-full bg-blue-600 hover:bg-blue-700 text-white rounded-lg py-2.5 font-medium disabled:opacity-50"
+    >
+      {{ saving ? 'Saving...' : 'Add Medicine' }}
+    </button>
+
+    @if (similarItems.length > 0) {
+      <div class="border border-amber-300 bg-amber-50 rounded-lg p-4 space-y-3">
+        <p class="font-medium">Medicine with this name already exists.</p>
+
+        @for (medicine of similarItems; track medicine.id) {
+          <div class="flex justify-between items-center gap-3">
+            <span>{{ medicine.item }}</span>
+            <button
+              type="button"
+              (click)="mergeIntoExisting(medicine)"
+              class="bg-blue-600 text-white rounded-lg px-3 py-1.5 text-sm"
+            >
+              Add to existing
+            </button>
+          </div>
+        }
+      </div>
+    }
+  </section>
+
+  <!-- Inventory -->
+  <section class="bg-white rounded-xl border border-slate-200 p-6">
+    <h2 class="text-xl font-semibold mb-4">Current Inventory</h2>
+
+    @if (items.length === 0) {
+      <p class="text-slate-500">No medicines added yet.</p>
+    } @else {
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm text-left">
+          <thead>
+            <tr class="border-b text-slate-500">
+              <th class="py-3 pr-4">Medicine</th>
+              <th class="py-3 pr-4">Stock</th>
+              <th class="py-3 pr-4">Cost Price</th>
+              <th class="py-3 pr-4">Selling</th>
+              <th class="py-3">Action</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            @for (medicine of items; track medicine.id) {
+              <tr class="border-b last:border-0">
+                <td class="py-3 pr-4 font-medium">{{ medicine.item }}</td>
+
+                <td class="py-3 pr-4">
+                  @if (editingStockId === medicine.id) {
+                    <input
+                      type="number"
+                      min="0"
+                      step="1"
+                      [(ngModel)]="stockEdits[medicine.id!]"
+                      class="w-24 border rounded px-2 py-1"
+                    />
+                  } @else {
+                    {{ medicine.stock }}
+                    {{ medicine.baseUnit === 'syrup' ? 'syrup units' : medicine.baseUnit === 'tablet' ? 'tablets' : medicine.baseUnit }}
+                  }
+                </td>
+
+                <td class="py-3 pr-4">{{ medicine.cost }}</td>
+                <td class="py-3 pr-4">{{ medicine.sell }}</td>
+
+                <td class="py-3">
+                  @if (editingStockId === medicine.id) {
+                    <button
+                      type="button"
+                      (click)="correctStock(medicine)"
+                      class="text-green-600 font-medium mr-3"
+                    >Save</button>
+                    <button
+                      type="button"
+                      (click)="editingStockId = null"
+                      class="text-slate-500"
+                    >Cancel</button>
+                  } @else {
+                    <button
+                      type="button"
+                      (click)="editStock(medicine)"
+                      class="text-blue-600 font-medium"
+                    >Edit stock</button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+
+</div>

@@ -1,0 +1,164 @@
+
+<div class="space-y-8">
+
+  <div>
+    <h1 class="text-2xl font-bold text-slate-800">Predictions</h1>
+    <p class="text-slate-500 mt-1">Estimated medicine demand and busy hours.</p>
+  </div>
+
+  @if (loading) {
+    <div class="bg-white rounded-xl p-6 text-slate-500">
+      Loading prediction models...
+    </div>
+  }
+
+  @if (error) {
+    <div class="bg-red-50 text-red-700 rounded-xl p-4">
+      {{ error }}
+    </div>
+  }
+
+  @if (!loading && !error) {
+
+    <!-- Date and hour selection -->
+    <section class="bg-white rounded-xl border border-slate-200 p-6">
+      <h2 class="font-semibold text-lg text-slate-800 mb-4">
+        Predict for a specific time
+      </h2>
+
+      <div class="flex flex-wrap gap-4 items-end">
+        <div>
+          <label class="block text-sm text-slate-600 mb-2">Date</label>
+          <input
+            type="date"
+            [(ngModel)]="selectedDate"
+            (change)="updateSelectedPrediction()"
+            class="border border-slate-300 rounded-lg px-3 py-2"
+          />
+        </div>
+
+        <div>
+          <label class="block text-sm text-slate-600 mb-2">Hour</label>
+          <select
+            [(ngModel)]="selectedHour"
+            (change)="updateSelectedPrediction()"
+            class="border border-slate-300 rounded-lg px-3 py-2"
+          >
+            @for (hour of [].constructor(24); track $index) {
+              <option [ngValue]="$index">
+                {{ $index.toString().padStart(2, '0') }}:00
+              </option>
+            }
+          </select>
+        </div>
+      </div>
+    </section>
+
+    @if (currentPrediction) {
+      <!-- Selected time prediction -->
+      <section class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="bg-white rounded-xl border border-slate-200 p-6">
+          <p class="text-sm text-slate-500">Expected total units</p>
+          <p class="text-3xl font-bold text-slate-800 mt-2">
+            {{ currentPrediction.totalUnits | number:'1.1-2' }}
+          </p>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200 p-6">
+          <p class="text-sm text-slate-500">Busy-hour score</p>
+          <p class="text-3xl font-bold text-slate-800 mt-2">
+            {{ currentPrediction.busyScore | number:'1.1-2' }}
+          </p>
+        </div>
+      </section>
+
+      <!-- Medicine predictions -->
+      <section class="bg-white rounded-xl border border-slate-200 p-6">
+        <h2 class="text-lg font-semibold text-slate-800 mb-4">
+          Medicine demand
+        </h2>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left">
+            <thead class="text-sm text-slate-500 border-b">
+              <tr>
+                <th class="py-3">Medicine</th>
+                <th class="py-3">Estimated Units</th>
+                <th class="py-3">Mix Estimate</th>
+                <th class="py-3">Samples</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              @for (medicine of currentPrediction.medicines; track medicine.code) {
+                <tr class="border-b last:border-0">
+                  <td class="py-3 font-medium text-slate-700">
+                    {{ medicine.name }}
+                  </td>
+                  <td class="py-3">
+                    {{ medicine.units | number:'1.1-2' }}
+                  </td>
+                  <td class="py-3">
+                    {{ medicine.mixEstimate | number:'1.1-2' }}
+                  </td>
+                  <td class="py-3 text-slate-500">
+                    {{ medicine.confidenceSamples }}
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    }
+
+    <!-- Next 24 hours -->
+    <section class="bg-white rounded-xl border border-slate-200 p-6">
+      <h2 class="text-lg font-semibold text-slate-800 mb-4">
+        Next 24 hours
+      </h2>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left">
+          <thead class="text-sm text-slate-500 border-b">
+            <tr>
+              <th class="py-3">Time</th>
+              <th class="py-3">Expected Units</th>
+              <th class="py-3">Busy Score</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            @for (prediction of next24Hours; track $index) {
+              <tr class="border-b last:border-0">
+                <td class="py-3">
+                  {{ formatHour(prediction.date) }}
+                </td>
+                <td class="py-3">
+                  {{ prediction.totalUnits | number:'1.1-2' }}
+                </td>
+                <td class="py-3">
+                  {{ prediction.busyScore | number:'1.1-2' }}
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Best predicted hour -->
+    @if (bestHour) {
+      <section class="bg-slate-900 text-white rounded-xl p-6">
+        <p class="text-slate-300 text-sm">Busiest predicted hour</p>
+        <h2 class="text-2xl font-bold mt-2">
+          {{ formatHour(bestHour.date) }}
+        </h2>
+        <p class="text-slate-300 mt-2">
+          Expected demand: {{ bestHour.totalUnits | number:'1.1-2' }} units
+        </p>
+      </section>
+    }
+  }
+
+</div>
