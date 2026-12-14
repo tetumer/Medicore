@@ -1,59 +1,126 @@
 # Medicore
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.3.1.
+**A browser-based medicine shop inventory and sales management system with personalized demand predictions.**
 
-## Development server
+Medicore helps medicine shops manage inventory, record sales, monitor stock, and estimate future medicine demand.
 
-To start a local development server, run:
+## Features
 
-```bash
-ng serve
-```
+- **Dashboard** — Overview of sales, revenue, profit, and inventory.
+- **Inventory Management** — Add, edit, and manage medicines with brand and generic names.
+- **Packaging Conversion** — Manage tablets, strips, boxes, and other units while storing stock in the smallest base unit.
+- **Sales Management** — Record medicine sales and automatically update inventory.
+- **Demand Predictions** — Estimate medicine demand using pretrained models and locally personalized learning.
+- **Offline Storage** — Keep inventory, sales history, and personalized models in the browser.
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+## Technology Stack
 
-## Code scaffolding
+- Angular 22
+- TypeScript
+- Tailwind CSS
+- Dexie.js
+- IndexedDB
+- Progressive Web App (PWA)
 
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+## How It Works
 
-```bash
-ng generate component component-name
-```
+Medicore uses a local-first architecture.
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+- Inventory and sales data are stored in the browser using IndexedDB.
+- Medicine quantities are stored in their smallest base units.
+- Packaging units are converted before inventory or sales data is saved.
+- Pretrained prediction models are provided as static JSON files.
+- Personalized prediction models are trained using the user's own sales history and stored locally.
 
-```bash
-ng generate --help
-```
+**Privacy:** Personal inventory, sales history, and personalized models are not uploaded to a central server.
 
-## Building
+## Getting Started
 
-To build the project run:
+### Requirements
 
-```bash
-ng build
-```
+- Node.js
+- npm
 
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
+### Installation
 
-## Running unit tests
-
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
-
-```bash
-ng test
-```
-
-## Running end-to-end tests
-
-For end-to-end (e2e) testing, run:
+Clone the repository:
 
 ```bash
-ng e2e
+git clone https://github.com/tetumer/Medicore.git
 ```
 
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
+Navigate to the project directory:
 
-## Additional Resources
+```bash
+cd Medicore
+```
 
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+Install dependencies:
+
+```bash
+npm install
+```
+
+### Development Server
+
+Start the local development server:
+
+```bash
+npx ng serve
+```
+
+Open your browser at:
+
+```text
+http://localhost:4200/
+```
+
+The application automatically reloads when source files change.
+
+## Production Build
+
+Build the application:
+
+```bash
+npx ng build
+```
+
+The production files are generated in:
+
+```text
+dist/medicore/
+```
+
+## Project Structure
+
+```text
+src/
+└── app/
+    ├── core/
+    │   └── services/
+    │       ├── database.ts
+    │       └── prediction.ts
+    └── features/
+        ├── dashboard/
+        ├── inventory/
+        ├── sales/
+        └── predictions/
+
+public/
+└── models/
+    ├── busy_matrix.json
+    ├── class_regression.json
+    ├── mix_matrix.json
+    ├── regression_model.json
+    └── seasonal_factor.json
+```
+
+## Deployment
+
+Medicore is designed to run as a static web application and can be hosted using GitHub Pages or another static hosting provider.
+
+No backend server or central database is required.
+
+## License
+
+No license has been specified yet.
