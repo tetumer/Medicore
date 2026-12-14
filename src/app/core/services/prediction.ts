@@ -82,7 +82,9 @@ export class PredictionService {
 
       const data = await Promise.all(
         files.map(async file => {
-          const response = await fetch(`/models/${file}`);
+          const response = await fetch(
+            new URL(`models/${file}`, document.baseURI)
+          );
 
           if (!response.ok) {
             throw new Error(`Could not load ${file}`);
