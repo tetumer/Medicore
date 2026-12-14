@@ -16,6 +16,7 @@ export class Inventory implements OnInit {
   items: InventoryItem[] = [];
 
   itemName = '';
+  genericName = '';
   baseUnit = 'tablet';
 
   dimension1: number | null = 1;
@@ -61,6 +62,7 @@ export class Inventory implements OnInit {
 
   resetForm() {
     this.itemName = '';
+    this.genericName = '';
     this.baseUnit = 'tablet';
     this.dimension1 = 1;
     this.dimension2 = 1;
@@ -82,6 +84,11 @@ export class Inventory implements OnInit {
 
     if (!this.itemName.trim()) {
       this.error = 'Enter the medicine name.';
+      return;
+    }
+
+    if (!this.genericName.trim()) {
+      this.error = 'Enter the generic name.';
       return;
     }
 
@@ -136,7 +143,6 @@ export class Inventory implements OnInit {
 
     this.pendingStock = Number(enteredQuantity) * multiplier;
 
-    // Strip and Box stock is stored as individual tablets.
     this.pendingBaseUnit =
       this.baseUnit === 'strip' || this.baseUnit === 'box'
         ? 'tablet'
@@ -182,11 +188,8 @@ export class Inventory implements OnInit {
       this.sell,
       this.pendingBaseUnit,
       [],
-      this.baseUnit === 'box'
-        ? [this.dimension1!, this.dimension2!, this.dimension3!]
-        : this.baseUnit === 'strip'
-          ? [this.dimension1!, this.dimension2!]
-          : [1]
+      [],
+      this.genericName.trim()
     );
 
     this.message = 'Medicine added successfully.';

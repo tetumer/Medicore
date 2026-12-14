@@ -16,7 +16,7 @@
     <!-- Medicine name -->
     <div>
       <label class="block text-sm font-medium text-slate-700 mb-2">
-        Medicine name
+        Brand name
       </label>
 
       <input
@@ -47,6 +47,9 @@
             <div>
               <p class="font-medium text-slate-800">{{ medicine.item }}</p>
               <p class="text-sm text-slate-500">
+                Generic: {{ medicine.genericName }}
+              </p>
+              <p class="text-sm text-slate-500">
                 Stock: {{ medicine.stock }}
                 {{ medicine.baseUnit === 'syrup' ? 'syrup units' : 'tablets' }}
               </p>
@@ -64,33 +67,72 @@
       </div>
     }
 
+    <!-- Existing medicine -->
     @if (selectedMedicine) {
-      <!-- Selected medicine -->
       <div class="rounded-lg border border-green-200 bg-green-50 p-4">
         <p class="font-medium text-green-800">
           Selected: {{ selectedMedicine.item }}
         </p>
         <p class="text-sm text-green-700 mt-1">
+          Generic: {{ selectedMedicine.genericName }}
+        </p>
+        <p class="text-sm text-green-700">
           Available stock: {{ selectedMedicine.stock }}
           {{ selectedMedicine.baseUnit === 'syrup' ? 'syrup units' : 'tablets' }}
         </p>
       </div>
+    }
 
-      <!-- Unit -->
+    <!-- New medicine details -->
+    @if (newMedicine && !selectedMedicine) {
+      <div class="rounded-lg border border-blue-200 bg-blue-50 p-4 space-y-4">
+        <div>
+          <p class="font-semibold text-blue-900">New medicine</p>
+          <p class="text-sm text-blue-700 mt-1">
+            This medicine is not in your inventory. Enter its details below to add it and record the sale.
+          </p>
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-slate-700 mb-2">
+            Generic name
+          </label>
+          <input
+            type="text"
+            name="genericName"
+            [(ngModel)]="genericName"
+            required
+            placeholder="e.g. Paracetamol"
+            class="w-full rounded-lg border border-slate-300 px-4 py-3"
+          />
+        </div>
+      </div>
+    }
+
+    <!-- Unit selection -->
+    @if (selectedMedicine || newMedicine) {
       <div>
         <label class="block text-sm font-medium text-slate-700 mb-2">
-          Selling unit
+          {{ newMedicine ? 'Medicine unit' : 'Selling unit' }}
         </label>
 
         <select
           name="saleUnit"
           [(ngModel)]="saleUnit"
-          (ngModelChange)="qty = null"
+          (ngModelChange)="qty = null; remainingStock = null; dimension1 = 1; dimension2 = 1; dimension3 = 1"
           class="w-full border rounded-lg px-3 py-3"
         >
-          @if (selectedMedicine.baseUnit === 'syrup') {
-            <option value="syrup">Syrup</option>
-          } @else {
+          @if (
+            selectedMedicine
+              ? selectedMedicine.baseUnit === 'syrup'
+              : true
+          ) {
+            @if (!selectedMedicine || selectedMedicine.baseUnit === 'syrup') {
+              <option value="syrup">Syrup</option>
+            }
+          }
+
+          @if (!selectedMedicine || selectedMedicine.baseUnit !== 'syrup') {
             <option value="tablet">Tablet</option>
             <option value="strip">Strip</option>
             <option value="box">Box</option>
@@ -98,7 +140,7 @@
         </select>
       </div>
 
-      <!-- Dimensions -->
+      <!-- Package dimensions -->
       @if (saleUnit === 'strip' || saleUnit === 'box') {
         <div>
           <label class="block text-sm font-medium text-slate-700 mb-2">
@@ -115,17 +157,16 @@
               class="w-full border rounded-lg px-3 py-3"
             />
 
-            @if (saleUnit === 'strip' || saleUnit === 'box') {
-              <span>×</span>
-              <input
-                type="number"
-                name="dimension2"
-                [(ngModel)]="dimension2"
-                min="1"
-                step="1"
-                class="w-full border rounded-lg px-3 py-3"
-              />
-            }
+            <span>×</span>
+
+            <input
+              type="number"
+              name="dimension2"
+              [(ngModel)]="dimension2"
+              min="1"
+              step="1"
+              class="w-full border rounded-lg px-3 py-3"
+            />
 
             @if (saleUnit === 'box') {
               <span>×</span>
@@ -142,11 +183,11 @@
         </div>
       }
 
-      <!-- Quantity -->
+      <!-- Quantity sold -->
       <div>
         <label class="block text-sm font-medium text-slate-700 mb-2">
           @if (saleUnit === 'strip' || saleUnit === 'box') {
-            Number of {{ saleUnit }}s
+            Number of {{ saleUnit }}s sold
           } @else {
             Quantity sold
           }
@@ -160,22 +201,47 @@
           step="1"
           required
           placeholder="0"
-          class="w-full rounded-lg border border-slate-300 px-4 py-3 outline-none focus:ring-2 focus:ring-blue-500"
+          class="w-full rounded-lg border border-slate-300 px-4 py-3"
         />
 
-        @if (saleMultiplier > 0) {
+        @if (selectedMedicine && saleMultiplier > 0) {
           <p class="text-sm text-slate-500 mt-2">
             Available: {{ availableInSaleUnit }} {{ saleUnit }}(s)
           </p>
         }
+
+        @if (qty !== null && qty > 0 && saleMultiplier > 0) {
+          <p class="text-sm text-blue-700 mt-2">
+            Sale quantity in smallest unit: {{ quantityInSmallestUnit }}
+          </p>
+        }
       </div>
 
-      <!-- Converted quantity preview -->
-      @if (qty !== null && qty > 0 && saleMultiplier > 0) {
-        <p class="text-sm text-blue-700">
-          Stock deduction: {{ quantityInSmallestUnit }}
-          {{ selectedMedicine.baseUnit === 'syrup' ? 'syrup units' : 'tablets' }}
-        </p>
+      <!-- Remaining stock for new medicine -->
+      @if (newMedicine && !selectedMedicine) {
+        <div>
+          <label class="block text-sm font-medium text-slate-700 mb-2">
+            Remaining stock after this sale
+          </label>
+
+          <input
+            type="number"
+            name="remainingStock"
+            [(ngModel)]="remainingStock"
+            min="0"
+            step="1"
+            required
+            placeholder="Enter remaining stock"
+            class="w-full rounded-lg border border-slate-300 px-4 py-3"
+          />
+
+          @if (remainingStock !== null && remainingStock >= 0 && saleMultiplier > 0) {
+            <p class="text-sm text-blue-700 mt-2">
+              Inventory stock to save: {{ remainingStockInSmallestUnit }}
+              {{ saleUnit === 'syrup' ? 'syrup units' : 'tablets' }}
+            </p>
+          }
+        </div>
       }
 
       <!-- Prices -->
@@ -194,7 +260,7 @@
             step="0.01"
             required
             placeholder="0.00"
-            class="w-full rounded-lg border border-slate-300 px-4 py-3 outline-none focus:ring-2 focus:ring-blue-500"
+            class="w-full rounded-lg border border-slate-300 px-4 py-3"
           />
         </div>
 
@@ -211,7 +277,7 @@
             step="0.01"
             required
             placeholder="0.00"
-            class="w-full rounded-lg border border-slate-300 px-4 py-3 outline-none focus:ring-2 focus:ring-blue-500"
+            class="w-full rounded-lg border border-slate-300 px-4 py-3"
           />
         </div>
 
@@ -235,10 +301,16 @@
     <div class="pt-4 border-t border-slate-200 flex justify-end">
       <button
         type="submit"
-        [disabled]="saving || checking || !selectedMedicine"
+        [disabled]="saving || checking || (!selectedMedicine && !newMedicine)"
         class="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-medium px-6 py-3 rounded-lg"
       >
-        {{ saving ? 'Recording...' : 'Record Sale' }}
+        {{
+          saving
+            ? 'Recording...'
+            : newMedicine
+              ? 'Add Medicine & Record Sale'
+              : 'Record Sale'
+        }}
       </button>
     </div>
 
@@ -280,7 +352,12 @@
         <tbody>
           @for (sale of salesHistory; track sale.id) {
             <tr class="border-t border-slate-100">
-              <td class="p-4 font-medium">{{ sale.item }}</td>
+              <td class="p-4 font-medium">
+                {{ sale.item }}
+                @if (sale.genericName) {
+                  <p class="text-xs text-slate-500">{{ sale.genericName }}</p>
+                }
+              </td>
               <td class="p-4">{{ sale.qty }}</td>
               <td class="p-4">{{ sale.sell }}</td>
               <td class="p-4">{{ sale.cost }}</td>

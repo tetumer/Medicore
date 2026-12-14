@@ -12,6 +12,7 @@ export interface Sale {
   id?: number;
   inventoryId: number;
   item: string;
+  genericName?: string;
   qty: number;
   sell: number;
   cost: number;
@@ -24,6 +25,7 @@ export type ItemStatus = 'best' | 'good' | 'normal';
 export interface InventoryItem {
   id?: number;
   item: string;
+  genericName: string;
   normalizedItem: string;
   stock: number;
   cost: number;
@@ -34,12 +36,28 @@ export interface InventoryItem {
   dimensions: number[];
 }
 
+export interface NewMedicineSale {
+  item: string;
+  genericName: string;
+  remainingStock: number;
+  qty: number;
+  cost: number;
+  sell: number;
+  baseUnit: string;
+}
+export interface StoredModel {
+  key: string;
+  data: Record<string, any>;
+  updatedAt: Date;
+}
+
 @Injectable({
   providedIn: 'root'
 })
 export class Database extends Dexie {
   sales!: Table<Sale, number>;
   inventory!: Table<InventoryItem, number>;
+  model!: Table<StoredModel, string>;
 
   constructor() {
     super('MedicoreDB');
@@ -105,8 +123,40 @@ export class Database extends Dexie {
           }
         );
       });
+
+    this.version(6)
+      .stores({
+        sales: '++id, inventoryId, item, time',
+        inventory: '++id, normalizedItem, status'
+      })
+      .upgrade(async transaction => {
+        await transaction.table('inventory').toCollection().modify(
+          (medicine: any) => {
+            medicine.genericName = medicine.genericName || '';
+          }
+        );
+      });
+      
+    this.version(7).stores({
+      sales: '++id, inventoryId, item, time',
+      inventory: '++id, normalizedItem, status',
+      model: 'key'
+    });
+    
   }
 
+
+  async savePersonalizedModel(data: Record<string, any>) {
+    return this.model.put({
+      key: 'personalized',
+      data,
+      updatedAt: new Date()
+    });
+  }
+
+  async getPersonalizedModel(): Promise<StoredModel | undefined> {
+    return this.model.get('personalized');
+  }
   async findSimilarItems(name: string) {
     const normalized = name.trim().toLowerCase();
 
@@ -162,9 +212,11 @@ export class Database extends Dexie {
     sell: number,
     baseUnit: string,
     packagingUnits: PackagingUnit[] = [],
-    dimensions: number[] = []
+    dimensions: number[] = [],
+    genericName: string = ''
   ) {
     const name = item.trim();
+    const generic = genericName.trim();
     const unit = baseUnit.trim();
 
     const names = packagingUnits.map(
@@ -195,6 +247,7 @@ export class Database extends Dexie {
 
     return this.inventory.add({
       item: name,
+      genericName: generic,
       normalizedItem: name.toLowerCase(),
       stock,
       cost,
@@ -207,7 +260,14 @@ export class Database extends Dexie {
   }
 
   async addSale(inventoryId: number, qty: number, sell: number, cost: number) {
-    if (!Number.isInteger(qty) || qty <= 0 || sell < 0 || cost < 0) {
+    if (
+      !Number.isInteger(qty) ||
+      qty <= 0 ||
+      !Number.isFinite(sell) ||
+      sell < 0 ||
+      !Number.isFinite(cost) ||
+      cost < 0
+    ) {
       throw new Error('Invalid sale information.');
     }
 
@@ -228,12 +288,62 @@ export class Database extends Dexie {
       return this.sales.add({
         inventoryId,
         item: medicine.item,
+        genericName: medicine.genericName || '',
         qty,
         sell,
         cost,
         left: remaining,
         time: new Date()
       });
+    });
+  }
+
+  async addMedicineAndSale(data: NewMedicineSale) {
+    const name = data.item.trim();
+    const generic = data.genericName.trim();
+
+    if (
+      !name ||
+      !generic ||
+      !data.baseUnit.trim() ||
+      !Number.isInteger(data.remainingStock) ||
+      data.remainingStock < 0 ||
+      !Number.isInteger(data.qty) ||
+      data.qty <= 0 ||
+      !Number.isFinite(data.cost) ||
+      data.cost < 0 ||
+      !Number.isFinite(data.sell) ||
+      data.sell < 0
+    ) {
+      throw new Error('Invalid medicine or sale information.');
+    }
+
+    return this.transaction('rw', this.sales, this.inventory, async () => {
+      const inventoryId = await this.inventory.add({
+        item: name,
+        genericName: generic,
+        normalizedItem: name.toLowerCase(),
+        stock: data.remainingStock,
+        cost: data.cost,
+        sell: data.sell,
+        status: 'normal',
+        baseUnit: data.baseUnit.trim(),
+        packagingUnits: [],
+        dimensions: []
+      });
+
+      const saleId = await this.sales.add({
+        inventoryId,
+        item: name,
+        genericName: generic,
+        qty: data.qty,
+        sell: data.sell,
+        cost: data.cost,
+        left: data.remainingStock,
+        time: new Date()
+      });
+
+      return { inventoryId, saleId };
     });
   }
 

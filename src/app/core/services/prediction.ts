@@ -1,7 +1,27 @@
 
 import { Injectable } from '@angular/core';
+import { Database, Sale } from './database';
 
 type ModelData = Record<string, any>;
+
+interface GenericPattern {
+  genericName: string;
+  totalUnits: number;
+  hourly: Record<string, number>;
+  weekdays: Record<string, number>;
+  monthly: Record<string, number>;
+  samples: number;
+}
+
+interface PersonalizedData {
+  totalSamples: number;
+  totalUnits: number;
+  hourly: Record<string, number>;
+  weekdays: Record<string, number>;
+  monthly: Record<string, number>;
+  generics: Record<string, GenericPattern>;
+  trainedAt: string;
+}
 
 export interface ClassPrediction {
   code: string;
@@ -30,6 +50,7 @@ export class PredictionService {
     busy: ModelData;
   } | null = null;
 
+  private personalized: PersonalizedData | null = null;
   private loadingPromise: Promise<void> | null = null;
 
   private readonly classNames: Record<string, string> = {
@@ -43,12 +64,12 @@ export class PredictionService {
     R06: 'Antihistamines'
   };
 
+  constructor(private db: Database) {}
+
   async loadModels(): Promise<void> {
     if (this.models) return;
 
-    if (this.loadingPromise) {
-      return this.loadingPromise;
-    }
+    if (this.loadingPromise) return this.loadingPromise;
 
     this.loadingPromise = (async () => {
       const files = [
@@ -78,6 +99,14 @@ export class PredictionService {
         classRegression: data[3],
         busy: data[4]
       };
+
+      const saved = await this.db.getPersonalizedModel();
+
+      if (saved?.data) {
+        this.personalized = saved.data as PersonalizedData;
+      } else {
+        await this.trainPersonalizedModel();
+      }
     })();
 
     try {
@@ -86,6 +115,80 @@ export class PredictionService {
       this.loadingPromise = null;
       throw error;
     }
+  }
+
+  async trainPersonalizedModel(): Promise<void> {
+    const sales = await this.db.getSales();
+
+    const hourly: Record<string, number> = {};
+    const weekdays: Record<string, number> = {};
+    const monthly: Record<string, number> = {};
+    const generics: Record<string, GenericPattern> = {};
+
+    let totalUnits = 0;
+    let totalSamples = 0;
+
+    for (const sale of sales) {
+      const date = new Date(sale.time);
+
+      if (Number.isNaN(date.getTime())) continue;
+
+      const qty = Number(sale.qty);
+
+      if (!Number.isFinite(qty) || qty <= 0) continue;
+
+      const hour = String(date.getHours());
+      const weekday = String(date.getDay());
+      const month = String(date.getMonth() + 1);
+
+      hourly[hour] = (hourly[hour] || 0) + qty;
+      weekdays[weekday] = (weekdays[weekday] || 0) + qty;
+      monthly[month] = (monthly[month] || 0) + qty;
+
+      totalUnits += qty;
+      totalSamples++;
+
+      const genericName = sale.genericName?.trim();
+
+      if (!genericName) continue;
+
+      const key = genericName.toLowerCase();
+
+      if (!generics[key]) {
+        generics[key] = {
+          genericName,
+          totalUnits: 0,
+          hourly: {},
+          weekdays: {},
+          monthly: {},
+          samples: 0
+        };
+      }
+
+      const generic = generics[key];
+
+      generic.totalUnits += qty;
+      generic.hourly[hour] =
+        (generic.hourly[hour] || 0) + qty;
+      generic.weekdays[weekday] =
+        (generic.weekdays[weekday] || 0) + qty;
+      generic.monthly[month] =
+        (generic.monthly[month] || 0) + qty;
+      generic.samples++;
+    }
+
+    const trained: PersonalizedData = {
+      totalSamples,
+      totalUnits,
+      hourly,
+      weekdays,
+      monthly,
+      generics,
+      trainedAt: new Date().toISOString()
+    };
+
+    this.personalized = trained;
+    await this.db.savePersonalizedModel(trained);
   }
 
   predictHour(date: Date): HourPrediction {
@@ -103,29 +206,17 @@ export class PredictionService {
 
     const hour = date.getHours();
     const month = date.getMonth() + 1;
+    const weekday = [
+      'Sunday', 'Monday', 'Tuesday', 'Wednesday',
+      'Thursday', 'Friday', 'Saturday'
+    ][date.getDay()];
 
-    const weekdays = [
-      'Sunday',
-      'Monday',
-      'Tuesday',
-      'Wednesday',
-      'Thursday',
-      'Friday',
-      'Saturday'
-    ];
-
-    const weekday = weekdays[date.getDay()];
-
-    // Python weekday numbering: Monday = 0, Sunday = 6.
     const weekdayIndex = (date.getDay() + 6) % 7;
-
     const isWinter =
       month === 12 || month === 1 || month === 2 ? 1 : 0;
 
-    // Italian holiday dates are intentionally not used.
     const holidayTwoDaysAgo = 0;
 
-    // Predict total units using regression_model.json.
     const totalWeights = regression['weights'];
     let totalUnits = regression['base'];
 
@@ -137,9 +228,8 @@ export class PredictionService {
 
     totalUnits = Math.max(0, totalUnits);
 
-    // Predict individual medicine classes.
     const medicines: ClassPrediction[] =
-    classRegression['classes'].map((code: string, index: number) => {
+      classRegression['classes'].map((code: string, index: number) => {
         const weights = classRegression['weights'][code];
 
         let units = classRegression['base'][index];
@@ -170,6 +260,56 @@ export class PredictionService {
           confidenceSamples
         };
       });
+
+    const personal = this.personalized;
+
+    if (personal && personal.totalSamples > 0) {
+      const personalHourly = personal.hourly[String(hour)] || 0;
+      const personalWeekday =
+        personal.weekdays[String(date.getDay())] || 0;
+
+      const hourlySamples = Object.values(personal.hourly)
+        .reduce((sum, value) => sum + value, 0);
+
+      const weekdaySamples = Object.values(personal.weekdays)
+        .reduce((sum, value) => sum + value, 0);
+
+      if (hourlySamples > 0 && weekdaySamples > 0) {
+        const hourlyShare = personalHourly / hourlySamples;
+        const weekdayShare = personalWeekday / weekdaySamples;
+
+        const personalEstimate =
+          personal.totalUnits *
+          (hourlyShare * 0.7 + weekdayShare * 0.3);
+
+        const weight = Math.min(personal.totalSamples / 100, 0.8);
+
+        totalUnits =
+          totalUnits * (1 - weight) +
+          personalEstimate * weight;
+      }
+
+      for (const [key, generic] of Object.entries(personal.generics)) {
+        const genericHourly =
+          generic.hourly[String(hour)] || 0;
+
+        const genericTotal = Object.values(generic.hourly)
+          .reduce((sum, value) => sum + value, 0);
+
+        if (genericTotal <= 0) continue;
+
+        const genericUnits =
+          generic.totalUnits * genericHourly / genericTotal;
+
+        medicines.push({
+          code: `LOCAL_${key}`,
+          name: generic.genericName,
+          units: genericUnits,
+          mixEstimate: genericUnits,
+          confidenceSamples: generic.samples
+        });
+      }
+    }
 
     medicines.sort((a, b) => b.units - a.units);
 

@@ -10,13 +10,24 @@
   <section class="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
     <h2 class="text-xl font-semibold">Add Medicine</h2>
 
-    <div>
-      <label class="block text-sm font-medium mb-1">Medicine name</label>
-      <input
-        [(ngModel)]="itemName"
-        placeholder="Medicine name"
-        class="w-full border rounded-lg px-3 py-2"
-      />
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div>
+        <label class="block text-sm font-medium mb-1">Brand name</label>
+        <input
+          [(ngModel)]="itemName"
+          placeholder="e.g. Sergel"
+          class="w-full border rounded-lg px-3 py-2"
+        />
+      </div>
+
+      <div>
+        <label class="block text-sm font-medium mb-1">Generic name</label>
+        <input
+          [(ngModel)]="genericName"
+          placeholder="e.g. Esomeprazole"
+          class="w-full border rounded-lg px-3 py-2"
+        />
+      </div>
     </div>
 
     <!-- Unit and dimensions -->
@@ -137,7 +148,10 @@
 
         @for (medicine of similarItems; track medicine.id) {
           <div class="flex justify-between items-center gap-3">
-            <span>{{ medicine.item }}</span>
+            <div>
+              <p class="font-medium">{{ medicine.item }}</p>
+              <p class="text-sm text-slate-500">{{ medicine.genericName }}</p>
+            </div>
             <button
               type="button"
               (click)="mergeIntoExisting(medicine)"
@@ -173,7 +187,10 @@
           <tbody>
             @for (medicine of items; track medicine.id) {
               <tr class="border-b last:border-0">
-                <td class="py-3 pr-4 font-medium">{{ medicine.item }}</td>
+                <td class="py-3 pr-4">
+                  <p class="font-medium">{{ medicine.item }}</p>
+                  <p class="text-xs text-slate-500">{{ medicine.genericName }}</p>
+                </td>
 
                 <td class="py-3 pr-4">
                   @if (editingStockId === medicine.id) {

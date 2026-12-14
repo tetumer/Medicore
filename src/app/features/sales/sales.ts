@@ -15,6 +15,7 @@ import {
 })
 export class Sales implements OnInit {
   item = '';
+  genericName = '';
 
   saleUnit = 'tablet';
   dimension1: number | null = 1;
@@ -24,6 +25,10 @@ export class Sales implements OnInit {
   qty: number | null = null;
   sell: number | null = null;
   cost: number | null = null;
+
+  // New medicine details
+  newMedicine = false;
+  remainingStock: number | null = null;
 
   similarItems: InventoryItem[] = [];
   selectedMedicine: InventoryItem | null = null;
@@ -47,6 +52,8 @@ export class Sales implements OnInit {
   onItemChanged() {
     this.similarItems = [];
     this.selectedMedicine = null;
+    this.newMedicine = false;
+    this.genericName = '';
     this.message = '';
     this.error = '';
   }
@@ -56,6 +63,7 @@ export class Sales implements OnInit {
 
     this.similarItems = [];
     this.selectedMedicine = null;
+    this.newMedicine = false;
     this.message = '';
     this.error = '';
 
@@ -67,7 +75,8 @@ export class Sales implements OnInit {
       this.similarItems = await this.db.findSimilarItems(name);
 
       if (this.similarItems.length === 0) {
-        this.error = 'Medicine not found. Add it through Inventory first.';
+        this.newMedicine = true;
+        this.error = 'Medicine not found. Enter its details below to add and sell.';
       }
     } catch {
       this.error = 'Could not check the inventory.';
@@ -79,6 +88,10 @@ export class Sales implements OnInit {
 
   useExistingMedicine(medicine: InventoryItem) {
     this.selectedMedicine = medicine;
+    this.newMedicine = false;
+
+    this.item = medicine.item;
+    this.genericName = medicine.genericName || '';
     this.sell = medicine.sell;
     this.cost = medicine.cost;
 
@@ -89,6 +102,7 @@ export class Sales implements OnInit {
     this.dimension2 = 1;
     this.dimension3 = 1;
     this.qty = null;
+    this.remainingStock = null;
 
     this.message = '';
     this.error = '';
@@ -128,6 +142,18 @@ export class Sales implements OnInit {
     return this.qty * this.saleMultiplier;
   }
 
+  get remainingStockInSmallestUnit(): number {
+    if (
+      this.remainingStock === null ||
+      !Number.isInteger(this.remainingStock) ||
+      this.remainingStock < 0
+    ) {
+      return -1;
+    }
+
+    return this.remainingStock * this.saleMultiplier;
+  }
+
   get availableInSaleUnit(): number {
     if (!this.selectedMedicine || this.saleMultiplier <= 0) return 0;
 
@@ -151,11 +177,6 @@ export class Sales implements OnInit {
 
     if (this.saving) return;
 
-    if (!this.selectedMedicine) {
-      this.error = 'Select an existing medicine first.';
-      return;
-    }
-
     if (
       this.qty === null ||
       !Number.isInteger(this.qty) ||
@@ -172,42 +193,71 @@ export class Sales implements OnInit {
       return;
     }
 
-    const convertedQuantity = this.quantityInSmallestUnit;
-
-    if (this.selectedMedicine.stock < convertedQuantity) {
-      this.error = `Insufficient stock. Available: ${this.availableInSaleUnit} ${this.saleUnit}(s).`;
-      return;
-    }
-
-    if (this.selectedMedicine.id === undefined) {
-      this.error = 'Invalid medicine record.';
-      return;
-    }
-
     this.saving = true;
 
     try {
-      await this.db.addSale(
-        this.selectedMedicine.id,
-        convertedQuantity,
-        this.sell,
-        this.cost
-      );
+      const convertedQuantity = this.quantityInSmallestUnit;
 
-      this.message = 'Sale recorded successfully. Stock updated.';
+      if (this.selectedMedicine) {
+        if (this.selectedMedicine.id === undefined) {
+          throw new Error('Invalid medicine record.');
+        }
+
+        if (this.selectedMedicine.stock < convertedQuantity) {
+          throw new Error(
+            `Insufficient stock. Available: ${this.availableInSaleUnit} ${this.saleUnit}(s).`
+          );
+        }
+
+        await this.db.addSale(
+          this.selectedMedicine.id,
+          convertedQuantity,
+          this.sell,
+          this.cost
+        );
+
+        this.message = 'Sale recorded successfully. Stock updated.';
+      } else if (this.newMedicine) {
+        if (
+          !this.item.trim() ||
+          !this.genericName.trim() ||
+          this.remainingStock === null ||
+          !Number.isInteger(this.remainingStock) ||
+          this.remainingStock < 0
+        ) {
+          throw new Error('Enter the brand name, generic name, and valid remaining stock.');
+        }
+
+        await this.db.addMedicineAndSale({
+          item: this.item.trim(),
+          genericName: this.genericName.trim(),
+          remainingStock: this.remainingStockInSmallestUnit,
+          qty: convertedQuantity,
+          cost: this.cost,
+          sell: this.sell,
+          baseUnit: this.saleUnit === 'syrup' ? 'syrup' : 'tablet'
+        });
+
+        this.message = 'Medicine added and sale recorded successfully.';
+      } else {
+        throw new Error('Check the medicine first or select an existing medicine.');
+      }
 
       await this.loadSalesHistory();
 
       this.item = '';
+      this.genericName = '';
       this.saleUnit = 'tablet';
       this.dimension1 = 1;
       this.dimension2 = 1;
       this.dimension3 = 1;
       this.qty = null;
+      this.remainingStock = null;
       this.sell = null;
       this.cost = null;
       this.similarItems = [];
       this.selectedMedicine = null;
+      this.newMedicine = false;
 
     } catch (err) {
       this.error = err instanceof Error
