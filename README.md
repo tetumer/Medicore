@@ -1,3 +1,4 @@
+
 # Medicore
 
 **A browser-based medicine shop inventory and sales management system with personalized demand predictions.**
@@ -12,6 +13,8 @@ Medicore helps medicine shops manage inventory, record sales, monitor stock, and
 - **Sales Management** — Record medicine sales and automatically update inventory.
 - **Demand Predictions** — Estimate medicine demand using pretrained models and locally personalized learning.
 - **Offline Storage** — Keep inventory, sales history, and personalized models in the browser.
+- **Installable PWA** — Install Medicore on supported mobile and desktop devices directly from the browser.
+- **Offline Support** — Access the app and cached prediction models without an internet connection after the initial online visit.
 
 ## Technology Stack
 
@@ -90,6 +93,26 @@ The production files are generated in:
 ```text
 dist/medicore/
 ```
+
+## Progressive Web App (PWA)
+
+Medicore can be installed as a Progressive Web App on supported devices.
+
+### Installation
+
+- Open the deployed website using HTTPS.
+- On mobile, use the browser's **Install app** or **Add to Home Screen** option.
+- On desktop, use the browser's install option when available.
+
+### Offline Usage
+
+- Visit Medicore online at least once.
+- Allow the service worker to install and cache the application resources.
+- Once cached, open Medicore without an internet connection.
+- Inventory and sales data remain stored locally using IndexedDB.
+- Cached prediction models remain available offline.
+
+An internet connection is required for the initial visit and application updates.
 
 ## Project Structure
 
